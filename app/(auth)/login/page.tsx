@@ -1,9 +1,41 @@
+"use client";
+
 import Link from "next/link";
 import { LayoutDashboard } from "lucide-react";
 import { RippleButton } from "@/components/ui/ripple-button";
 import { AnimatedInput } from "@/components/ui/animated-input";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const supabase = createClient();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      setError("Giriş başarısız. Lütfen bilgilerinizi kontrol edin.");
+      setLoading(false);
+    } else {
+      router.push("/dashboard");
+      router.refresh(); // Refresh layout to show auth state correctly
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4">
       <div className="w-full max-w-md bg-white rounded-2xl border shadow-xl p-8 space-y-8">
@@ -18,7 +50,9 @@ export default function LoginPage() {
           <p className="text-sm text-muted-foreground">Hesabınıza giriş yapmak için e-posta adresinizi girin</p>
         </div>
 
-        <form className="space-y-4">
+        {error && <div className="p-3 text-sm text-red-500 bg-red-100 rounded-md text-center">{error}</div>}
+
+        <form className="space-y-4" onSubmit={handleLogin}>
           <div className="space-y-2">
             <label htmlFor="email" className="text-sm font-medium">E-posta</label>
             <AnimatedInput 
@@ -26,6 +60,8 @@ export default function LoginPage() {
               type="email" 
               placeholder="mail@ornek.com" 
               className="text-sm py-2"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required 
             />
           </div>
@@ -38,11 +74,13 @@ export default function LoginPage() {
               id="password"
               type="password" 
               className="text-sm py-2"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               required 
             />
           </div>
-          <RippleButton type="submit" className="w-full bg-foreground text-background py-2.5 rounded-md text-sm font-medium hover:bg-foreground/90 transition-colors mt-2">
-            Giriş Yap
+          <RippleButton disabled={loading} type="submit" className="w-full bg-foreground text-background py-2.5 rounded-md text-sm font-medium hover:bg-foreground/90 transition-colors mt-2">
+            {loading ? "Giriş Yapılıyor..." : "Giriş Yap"}
           </RippleButton>
         </form>
 
@@ -50,10 +88,7 @@ export default function LoginPage() {
           <span className="text-xs text-muted-foreground uppercase">VEYA BİRLİKTE DEVAM ET</span>
         </div>
 
-        <RippleButton className="w-full bg-white border border-border text-foreground py-2.5 rounded-md text-sm font-medium hover:bg-muted/50 transition-colors flex items-center justify-center gap-2">
-          <svg className="w-4 h-4" aria-hidden="true" focusable="false" data-prefix="fab" data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512"><path fill="currentColor" d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"></path></svg>
-          Google ile Devam Et
-        </RippleButton>
+        <GoogleAuthButton />
 
         <div className="text-center text-sm text-muted-foreground">
           Hesabınız yok mu? <Link href="/register" className="text-primary hover:underline font-medium">Kayıt Ol</Link>

@@ -1,42 +1,38 @@
 import { NextResponse } from "next/server";
-
-// TODO: This route handles the Supabase Auth callback
-// 1. Exchange the auth code for a session
-// 2. Set the session cookies
-// 3. Redirect to the dashboard
-//
-// For Google OAuth via Supabase:
-// - Supabase handles the OAuth flow internally
-// - This route receives the callback after Supabase processes it
-// - Use supabase.auth.exchangeCodeForSession(code)
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
+  const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = searchParams.get("next") ?? "/dashboard";
 
   if (code) {
-    // TODO: Exchange code for session using Supabase SSR client
-    // const supabase = createClient()
-    // const { error } = await supabase.auth.exchangeCodeForSession(code)
-    // if (!error) {
-    //   return NextResponse.redirect(new URL(next, request.url))
-    // }
-    return NextResponse.json({
-      message: "Auth callback received",
-      code,
-      redirectTo: next,
-      todo: "Use supabase.auth.exchangeCodeForSession(code) and redirect",
-    });
+    const supabase = createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    
+    if (!error) {
+      // Force redirect to postplano.com in production, or use origin in dev
+      const isProduction = process.env.NODE_ENV === 'production';
+      const forwardedHost = request.headers.get('x-forwarded-host'); // original origin before load balancer
+      
+      let redirectUrl = origin;
+      if (isProduction && forwardedHost) {
+        redirectUrl = `https://${forwardedHost}`;
+      } else if (isProduction) {
+        redirectUrl = 'https://postplano.com';
+      }
+      
+      return NextResponse.redirect(`${redirectUrl}${next}`);
+    }
   }
 
-  return NextResponse.json({ error: "No code provided" }, { status: 400 });
+  // Handle errors
+  return NextResponse.redirect(new URL("/login?error=auth", request.url));
 }
 
 export async function POST() {
-  // TODO: Handle sign-out or token refresh if needed
+  // Optional: Handle token refresh or signout if needed
   return NextResponse.json({
     message: "Supabase Auth POST handler",
-    todo: "Implement sign-out logic or token refresh",
   });
 }
